@@ -1,0 +1,12 @@
+# Модели и артефакты обучения
+FastAPI/.artifacts/
+*.cbm
+
+# Мусор от Windows
+*:Zone.Identifier
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
