@@ -1,14 +1,24 @@
-# Модели и артефакты обучения
-FastAPI/.artifacts/
-*.cbm
-
-# Python
-__pycache__/
-*.pyc
 .venv/
 venv/
+ENV/
+__pycache__/
+*.csv
+*.pyc
+*.pyo
+*.pyd
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info
 
-# envы
+# Environment & local databases
 .env
-*.env
+.env.*
 !.env.example
+*.db
+*.sqlite3
+catboost_info/
