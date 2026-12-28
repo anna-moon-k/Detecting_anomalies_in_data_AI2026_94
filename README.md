@@ -4,9 +4,14 @@
 
 ---
 
-## 📋 Содержание
+## Содержание
 - [План проекта](#план-проекта)
 - [Особенности](#особенности)
+- [Запуск ML-сервиса на FastAPI](#запуск-ml-сервиса-на-fastapi)
+  - [Запуск в Docker Compose](#запуск-в-docker-compose)
+  - [Локальный запуск](#локальный-запуск)
+  - [Примеры запросов curl](#примеры-запросов-curl)
+  - [Проверка качества кода и тесты](#проверка-качества-кода-и-тесты)
 - [Команда проекта](#команда-проекта)
   - [Куратор](#куратор)
   - [Участники](#участники)
@@ -33,6 +38,100 @@
 * **Используемый датасет** — [Credit Card Transactions Fraud Detection Dataset](https://kaggle.com)
   * Это смоделированный набор данных о транзакциях по кредитным картам, содержащий законные и мошеннические транзакции за период с 1 января 2019 года по 31 декабря 2020 года.
   * Охватывает кредитные карты 1000 клиентов, совершающих транзакции в 800 торговых точках.
+* **Архитектура ML-сервиса** — веб-сервис детекции мошеннических транзакций на базе **CatBoost** и **FastAPI** с хранением истории в **PostgreSQL**, миграциями **Alembic**, **JWT-авторизацией** и подсчётом статистики latency (`p50`, `p95`, `p99`).
+
+---
+
+## Запуск ML-сервиса на FastAPI
+
+### Запуск в Docker Compose
+
+Для запуска API-сервиса и базы данных PostgreSQL в контейнерах:
+
+```bash
+cp .env.example .env
+docker compose up --build -d
+```
+
+При старте контейнера автоматически применяются миграции базы данных (`alembic upgrade head`).
+* **Swagger UI (интерактивная документация API):** http://localhost:8000/docs
+* **Проверка готовности сервиса и БД:** http://localhost:8000/health
+
+Остановка сервисов:
+
+```bash
+docker compose down
+```
+
+### Локальный запуск
+
+Для запуска сервиса в локальном виртуальном окружении с помощью `uv`:
+
+```bash
+cp .env.example .env
+uv sync
+docker compose up db -d
+uv run python -m alembic upgrade head
+uv run detecting-anomalies
+```
+
+### Примеры запросов curl
+
+```bash
+# Информация о сервисе, модели и используемых признаках
+curl http://localhost:8000/info
+
+# Проверка транзакции (инференс модели и сохранение результата в БД)
+curl -X POST http://localhost:8000/forward \
+  -H "Content-Type: application/json" \
+  -d '{
+    "trans_date_trans_time": "2026-12-20 00:07:25",
+    "merchant": "fraud_Kirlin and Sons",
+    "category": "personal_care",
+    "amt": 125.50,
+    "gender": "M",
+    "city": "Columbia",
+    "state": "SC",
+    "city_pop": 333497,
+    "job": "Mechanical engineer",
+    "dob": "1988-03-19",
+    "lat": 33.9659,
+    "long": -80.9355,
+    "merch_lat": 33.986391,
+    "merch_long": -81.200714
+  }'
+
+# История предсказаний с пагинацией и опциональной фильтрацией по классу
+curl "http://localhost:8000/history?limit=20&offset=0"
+
+# Регистрация пользователя и получение JWT-токена
+curl -X POST http://localhost:8000/register \
+  -H "Content-Type: application/json" \
+  -d '{"username":"demo","email":"demo@example.com","password":"secret123"}'
+
+curl -X POST http://localhost:8000/token \
+  -H "Content-Type: application/json" \
+  -d '{"username":"demo","password":"secret123"}'
+
+# Статистика вызовов и квантили latency (требуется JWT)
+curl http://localhost:8000/stats \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+
+# Удаление одной записи или полная очистка истории предсказаний (требуется JWT)
+curl -X DELETE http://localhost:8000/history/1 \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+
+curl -X DELETE http://localhost:8000/history \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### Проверка качества кода и тесты
+
+```bash
+uv run pytest -v
+uv run ruff check .
+uv run mypy src/ tests/
+```
 
 ---
 
